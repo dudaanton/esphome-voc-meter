@@ -2,7 +2,7 @@
 
 A small air quality meter: VOC index, NOx index, temperature and humidity on an OLED screen and in Home Assistant. It also works on its own, without Wi-Fi.
 
-![VOC meter](voc-meter.png)
+![VOC meter](voc-meter.jpg)
 
 ## Parts
 
