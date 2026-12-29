@@ -2,7 +2,9 @@
 
 A small air quality meter: VOC index, NOx index, temperature and humidity on an OLED screen and in Home Assistant. It also works on its own, without Wi-Fi.
 
-![Screen](screen.png)
+![VOC meter](voc-meter.png)
+
+*Render of the device in its enclosure. The actual screen layout differs slightly.*
 
 ## Parts
 
@@ -63,3 +65,7 @@ VOC and NOx are Sensirion indices from 1 to 500, not concentrations. They compar
 They appear about 100 seconds after power-on, and take several hours to settle in a new place.
 
 The icon in the corner shows the Wi-Fi signal, or a cross when there is no connection. The picture moves by one pixel every minute to reduce OLED burn-in.
+
+## License
+
+[MIT](LICENSE)
