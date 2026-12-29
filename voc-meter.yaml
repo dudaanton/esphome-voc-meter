@@ -20,6 +20,8 @@ logger:
 # No home Wi-Fi credentials here: enter them from a phone on first boot (see README.md).
 wifi:
   reboot_timeout: 0s
+  # Many ESP32-C3 SuperMini boards lose packets at full transmit power (antenna matching).
+  output_power: 8.5dB
   ap:
     ssid: VOC Meter
     password: !secret ap_password
