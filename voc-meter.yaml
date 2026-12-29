@@ -1,0 +1,179 @@
+# VOC meter: ESP32-C3 SuperMini, SHT4x, SGP41, 0.96" I2C OLED. See README.md.
+esphome:
+  name: voc-meter
+  friendly_name: VOC Meter
+
+esp32:
+  board: nologo_esp32c3_super_mini
+  variant: esp32c3
+  flash_size: 4MB
+  framework:
+    type: esp-idf
+
+logger:
+  level: DEBUG
+  hardware_uart: USB_SERIAL_JTAG
+  # captive_portal prints the entered Wi-Fi password at INFO.
+  logs:
+    captive_portal: WARN
+
+# No home Wi-Fi credentials here: enter them from a phone on first boot (see README.md).
+wifi:
+  reboot_timeout: 0s
+  ap:
+    ssid: VOC Meter
+    password: !secret ap_password
+
+captive_portal:
+
+api:
+  reboot_timeout: 0s
+  encryption: {}
+
+# Change the pins here if you wired it differently.
+i2c:
+  sda: GPIO4
+  scl: GPIO3
+  frequency: 100kHz
+  scan: true
+
+sensor:
+  - platform: sht4x
+    id: climate
+    address: 0x44
+    update_interval: 10s
+    temperature:
+      name: Temperature
+      id: temp
+    humidity:
+      name: Humidity
+      id: rh
+
+  # SGP41. The component publishes nothing until Sensirion's algorithm has stabilised,
+  # so the states below stay empty (NaN) while it warms up.
+  - platform: sgp4x
+    id: gas
+    address: 0x59
+    update_interval: 10s
+    voc_index:
+      name: VOC Index
+      id: voc
+    nox_index:
+      name: NOx Index
+      id: nox
+    compensation:
+      temperature_source: temp
+      humidity_source: rh
+
+font:
+  - file:
+      type: gfonts
+      family: Roboto Mono
+      weight: 500
+    id: body
+    size: 11
+    glyphs: " %./:-0123456789ACGHNOPRSTVW°adefilmnoprstux"
+  - file:
+      type: gfonts
+      family: Roboto Mono
+      weight: 500
+    id: large
+    size: 28
+    glyphs: "-0123456789"
+
+display:
+  - platform: ssd1306_i2c
+    model: SSD1306 128x64
+    address: 0x3C
+    contrast: 45%
+    update_interval: 1s
+    lambda: |-
+      const unsigned phase = (millis() / 60000U) % 4;
+      const int x = phase & 1;
+      const int y = phase >> 1;
+      const auto elapsed = millis();
+      constexpr uint32_t warmup_ms = 90000;
+      // Latch completion so millis() rollover cannot restart warm-up.
+      static bool warmed_up = false;
+      // The first index is published up to one update interval after the 90 s are over:
+      // keep the full bar for that long instead of flashing "no data".
+      const bool values_ready = std::isfinite(id(voc).state) && std::isfinite(id(nox).state);
+      warmed_up |= values_ready || elapsed >= warmup_ms + 15000;
+
+      const bool gas_failed = id(gas).is_failed();
+      const float voc_value = id(voc).state;
+      const float nox_value = id(nox).state;
+      const bool voc_valid = !gas_failed && voc_value >= 1 && voc_value <= 500;
+      const bool nox_valid = !gas_failed && nox_value >= 1 && nox_value <= 500;
+
+      it.print(x + 3, y + 9, id(body), "VOC");
+      if (voc_valid)
+        it.printf(x + 28, y, id(large), "%.0f", voc_value);
+      else
+        it.print(x + 28, y, id(large), "--");
+
+      it.print(x + 86, y + 2, id(body), "NOx");
+      if (nox_valid)
+        it.printf(x + 86, y + 15, id(body), "%.0f", nox_value);
+      else
+        it.print(x + 86, y + 15, id(body), "--");
+
+      // Wi-Fi: four bars by signal strength (missing ones are dots), a cross when not connected.
+      const int wx = x + 116;
+      const int wy = y + 4;
+      if (wifi::global_wifi_component->is_connected()) {
+        const int rssi = wifi::global_wifi_component->wifi_rssi();
+        const int bars = rssi >= -55 ? 4 : rssi >= -65 ? 3 : rssi >= -75 ? 2 : 1;
+        for (int i = 0; i < 4; i++) {
+          const int height = i < bars ? 2 * (i + 1) : 1;
+          it.filled_rectangle(wx + i * 3, wy + 8 - height, 2, height);
+        }
+      } else {
+        it.line(wx + 2, wy + 1, wx + 8, wy + 7);
+        it.line(wx + 8, wy + 1, wx + 2, wy + 7);
+      }
+
+      if (gas_failed) {
+        it.print(x + 3, y + 32, id(body), "SGP41 failed");
+      } else if (!warmed_up) {
+        it.print(x + 3, y + 32, id(body), "Warm-up");
+        it.rectangle(x + 57, y + 36, 67, 7);
+        const int fill = std::min(elapsed, warmup_ms) * 65 / warmup_ms;
+        if (fill > 0)
+          it.filled_rectangle(x + 58, y + 37, fill, 5);
+      } else if (!voc_valid || !nox_valid) {
+        it.print(x + 3, y + 32, id(body),
+                 voc_valid ? "NOx: no data" : nox_valid ? "VOC: no data" : "Gas: no data");
+      } else {
+        it.print(x + 3, y + 32, id(body), "1");
+        it.print(x + 103, y + 32, id(body), "500");
+        it.filled_rectangle(x + 17, y + 39, 81, 1);
+        const int marker = std::lround((voc_value - 1) * 80 / 499);
+        it.vertical_line(x + 17 + marker, y + 36, 7);
+      }
+
+      if (id(climate).is_failed()) {
+        it.print(x + 3, y + 49, id(body), "SHT4x failed");
+      } else {
+        char t[16];
+        char humidity[16];
+        if (std::isfinite(id(temp).state))
+          snprintf(t, sizeof(t), "%.1f°C", id(temp).state);
+        else
+          snprintf(t, sizeof(t), "%s", warmed_up ? "n/a" : "--");
+        if (std::isfinite(id(rh).state))
+          snprintf(humidity, sizeof(humidity), "%.0f%%", id(rh).state);
+        else
+          snprintf(humidity, sizeof(humidity), "%s", warmed_up ? "n/a" : "--");
+        it.printf(x + 3, y + 49, id(body), "T %s RH %s", t, humidity);
+      }
+
+# ESPHome logs sensor states only at VERBOSE, so print the readings over USB explicitly.
+interval:
+  - interval: 10s
+    then:
+      - logger.log:
+          level: INFO
+          tag: readings
+          format: "T=%.2f C, RH=%.1f %%, VOC=%.0f, NOx=%.0f (nan = no reading)"
+          args: [id(temp).state, id(rh).state, id(voc).state, id(nox).state]
