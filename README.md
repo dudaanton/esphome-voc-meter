@@ -11,6 +11,10 @@ A small air quality meter: VOC index, NOx index, temperature and humidity on an 
 - SHT4x, for example SHT40 (temperature and humidity), address `0x44`
 - 0.96" 128×64 I²C OLED with an SSD1306 controller, address `0x3C`
 
+## Enclosure
+
+3D models of the case: [MakerWorld](https://makerworld.com/en/models/3965821), [Printables](https://www.printables.com/model/1988118-air-monitor-esp32-voc-nox-sensor-for-home-assistan).
+
 ## Wiring
 
 All three modules share the same four wires:
