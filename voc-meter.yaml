@@ -106,21 +106,20 @@ display:
       const bool voc_valid = !gas_failed && voc_value >= 1 && voc_value <= 500;
       const bool nox_valid = !gas_failed && nox_value >= 1 && nox_value <= 500;
 
-      it.print(x + 3, y + 9, id(body), "VOC");
+      it.print(x + 2, y - 1, id(body), "VOC");
       if (voc_valid)
-        it.printf(x + 28, y, id(large), "%.0f", voc_value);
+        it.printf(x + 1, y + 5, id(large), "%.0f", voc_value);
       else
-        it.print(x + 28, y, id(large), "--");
+        it.print(x + 1, y + 5, id(large), "--");
 
-      it.print(x + 86, y + 2, id(body), "NOx");
       if (nox_valid)
-        it.printf(x + 86, y + 15, id(body), "%.0f", nox_value);
+        it.printf(x + 109, y - 1, id(body), TextAlign::TOP_RIGHT, "NOx %.0f", nox_value);
       else
-        it.print(x + 86, y + 15, id(body), "--");
+        it.print(x + 109, y - 1, id(body), TextAlign::TOP_RIGHT, "NOx --");
 
       // Wi-Fi: four bars by signal strength (missing ones are dots), a cross when not connected.
-      const int wx = x + 116;
-      const int wy = y + 4;
+      const int wx = x + 114;
+      const int wy = y + 2;
       if (wifi::global_wifi_component->is_connected()) {
         const int rssi = wifi::global_wifi_component->wifi_rssi();
         const int bars = rssi >= -55 ? 4 : rssi >= -65 ? 3 : rssi >= -75 ? 2 : 1;
@@ -133,39 +132,32 @@ display:
         it.line(wx + 8, wy + 1, wx + 2, wy + 7);
       }
 
-      if (gas_failed) {
-        it.print(x + 3, y + 32, id(body), "SGP41 failed");
-      } else if (!warmed_up) {
-        it.print(x + 3, y + 32, id(body), "Warm-up");
-        it.rectangle(x + 57, y + 36, 67, 7);
-        const int fill = std::min(elapsed, warmup_ms) * 65 / warmup_ms;
-        if (fill > 0)
-          it.filled_rectangle(x + 58, y + 37, fill, 5);
-      } else if (!voc_valid || !nox_valid) {
-        it.print(x + 3, y + 32, id(body),
-                 voc_valid ? "NOx: no data" : nox_valid ? "VOC: no data" : "Gas: no data");
-      } else {
-        it.print(x + 3, y + 32, id(body), "1");
-        it.print(x + 103, y + 32, id(body), "500");
-        it.filled_rectangle(x + 17, y + 39, 81, 1);
-        const int marker = std::lround((voc_value - 1) * 80 / 499);
-        it.vertical_line(x + 17 + marker, y + 36, 7);
-      }
+      const char *status = gas_failed ? "SGP41 failed" : !warmed_up ? "Warm-up" : !voc_valid ? "no data" : nullptr;
+      if (status != nullptr)
+        it.print(x + 125, y + 17, id(body), TextAlign::TOP_RIGHT, status);
+
+      // One bar: warm-up progress first, then the VOC index on a 1-500 scale.
+      it.rectangle(x + 2, y + 39, 123, 7);
+      int fill = 0;
+      if (!gas_failed && !warmed_up)
+        fill = std::min(elapsed, warmup_ms) * 121 / warmup_ms;
+      else if (voc_valid)
+        fill = std::max(1L, std::lround((voc_value - 1) * 121 / 499));
+      if (fill > 0)
+        it.filled_rectangle(x + 3, y + 40, fill, 5);
 
       if (id(climate).is_failed()) {
-        it.print(x + 3, y + 49, id(body), "SHT4x failed");
+        it.print(x + 2, y + 49, id(body), "SHT4x failed");
       } else {
-        char t[16];
-        char humidity[16];
+        const char *missing = warmed_up ? "n/a" : "--";
         if (std::isfinite(id(temp).state))
-          snprintf(t, sizeof(t), "%.1f°C", id(temp).state);
+          it.printf(x + 2, y + 49, id(body), "T %.1f°C", id(temp).state);
         else
-          snprintf(t, sizeof(t), "%s", warmed_up ? "n/a" : "--");
+          it.printf(x + 2, y + 49, id(body), "T %s", missing);
         if (std::isfinite(id(rh).state))
-          snprintf(humidity, sizeof(humidity), "%.0f%%", id(rh).state);
+          it.printf(x + 125, y + 49, id(body), TextAlign::TOP_RIGHT, "RH %.0f%%", id(rh).state);
         else
-          snprintf(humidity, sizeof(humidity), "%s", warmed_up ? "n/a" : "--");
-        it.printf(x + 3, y + 49, id(body), "T %s RH %s", t, humidity);
+          it.printf(x + 125, y + 49, id(body), TextAlign::TOP_RIGHT, "RH %s", missing);
       }
 
 # ESPHome logs sensor states only at VERBOSE, so print the readings over USB explicitly.

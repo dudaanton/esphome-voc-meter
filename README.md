@@ -4,8 +4,6 @@ A small air quality meter: VOC index, NOx index, temperature and humidity on an 
 
 ![VOC meter](voc-meter.png)
 
-*Render of the device in its enclosure. The actual screen layout differs slightly.*
-
 ## Parts
 
 - ESP32-C3 SuperMini
@@ -62,7 +60,7 @@ If the saved network is unavailable, the access point should come back after abo
 
 VOC and NOx are Sensirion indices from 1 to 500, not concentrations. They compare the air with what the sensor has recently seen: 100 is the usual level for VOC, 1 for NOx. Higher means more than usual.
 
-They appear about 100 seconds after power-on, and take several hours to settle in a new place.
+They appear about 100 seconds after power-on; until then the bar shows warm-up progress, and afterwards the VOC index on its 1–500 scale. The indices take several hours to settle in a new place.
 
 The icon in the corner shows the Wi-Fi signal, or a cross when there is no connection. The picture moves by one pixel every minute to reduce OLED burn-in.
 
